@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Journal">
+<title>Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #2e2e2e;
+    --text: #f0ece4;
+    --text-muted: #8a8480;
+    --accent: #c4a882;
+    --accent-warm: #d4b896;
+    --win: #6b9e7a;
+    --loss: #9e6b6b;
+    --memory: #7a8a9e;
+    --gratitude: #9e8a6b;
+    --thought: #8a7a9e;
+    --safe-top: env(safe-area-inset-top, 44px);
+    --safe-bottom: env(safe-area-inset-bottom, 34px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── STATUS BAR SPACER ── */
+  .status-bar {
+    height: var(--safe-top);
+    background: var(--bg);
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+  }
+
+  /* ── NAV TABS ── */
+  .nav {
+    position: fixed;
+    top: var(--safe-top);
+    left: 0; right: 0;
+    z-index: 99;
+    background: rgba(15,15,15,0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    padding: 0 16px;
+  }
+  .nav-tab {
+    flex: 1;
+    padding: 14px 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: color .2s;
+    position: relative;
+    border: none;
+    background: none;
+    font-family: inherit;
+  }
+  .nav-tab.active { color: var(--accent); }
+  .nav-tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 20%; right: 20%;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px 2px 0 0;
+  }
+
+  /* ── MAIN CONTENT ── */
+  .content {
+    padding-top: calc(var(--safe-top) + 50px);
+    padding-bottom: calc(var(--safe-bottom) + 80px);
+    padding-left: 16px;
+    padding-right: 16px;
+    min-height: 100dvh;
+  }
+
+  /* ── HEADER ── */
+  .page-header {
+    padding: 24px 0 16px;
+  }
+  .page-title {
+    font-family: 'Lora', serif;
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  .page-subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: all .15s ease;
+    active-scale: 0.97;
+  }
+  .card:active { transform: scale(0.98); opacity: 0.9; }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .card-title {
+    font-family: 'Lora', serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .card-date {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .card-meta {
+    font-size: 13px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .type-badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.03em;
+  }
+  .badge-Win { background: rgba(107,158,122,0.15); color: var(--win); }
+  .badge-Loss { background: rgba(158,107,107,0.15); color: var(--loss); }
+  .badge-Memory { background: rgba(122,138,158,0.15); color: var(--memory); }
+  .badge-Gratitude { background: rgba(158,138,107,0.15); color: var(--gratitude); }
+  .badge-Thought { background: rgba(138,122,158,0.15); color: var(--thought); }
+
+  .card-images {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .card-images::-webkit-scrollbar { display: none; }
+  .card-thumb {
+    width: 60px;
+    height: 60px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: var(--surface2);
+  }
+  .moments-count {
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--surface2);
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .highlight-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* ── FAB ── */
+  .fab {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 20px);
+    right: 20px;
+    width: 56px;
+    height: 56px;
+    border-radius: 28px;
+    background: var(--accent);
+    color: #0f0f0f;
+    border: none;
+    font-size: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(196,168,130,0.4);
+    transition: transform .15s ease, box-shadow .15s;
+    z-index: 50;
+    font-family: inherit;
+  }
+  .fab:active { transform: scale(0.92); box-shadow: 0 2px 10px rgba(196,168,130,0.3); }
+
+  /* ── MODAL SHEET ── */
+  .sheet-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s ease;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .sheet-overlay.active { opacity: 1; pointer-events: all; }
+
+  .sheet {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-radius: 24px 24px 0 0;
+    z-index: 201;
+    transform: translateY(100%);
+    transition: transform .35s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: var(--safe-bottom);
+  }
+  .sheet.active { transform: translateY(0); }
+
+  .sheet-handle {
+    width: 36px;
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    margin: 12px auto 0;
+    flex-shrink: 0;
+  }
+  .sheet-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sheet-title {
+    font-family: 'Lora', serif;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .sheet-close {
+    width: 32px; height: 32px;
+    border-radius: 16px;
+    background: var(--surface2);
+    border: none;
+    color: var(--text-muted);
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .sheet-body {
+    padding: 16px 20px;
+    overflow-y: auto;
+    flex: 1;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ── FORM ELEMENTS ── */
+  .form-group { margin-bottom: 16px; }
+  .form-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: block;
+  }
+  .form-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .2s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .form-input:focus { border-color: var(--accent); }
+  .form-input::placeholder { color: var(--text-muted); }
+  textarea.form-input {
+    resize: none;
+    min-height: 80px;
+  }
+  select.form-input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238a8480' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+
+  /* ── TYPE PILLS ── */
+  .type-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .type-pill {
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1.5px solid var(--border);
+    color: var(--text-muted);
+    background: transparent;
+    transition: all .15s;
+    font-family: inherit;
+  }
+  .type-pill.selected-Win { border-color: var(--win); color: var(--win); background: rgba(107,158,122,0.1); }
+  .type-pill.selected-Loss { border-color: var(--loss); color: var(--loss); background: rgba(158,107,107,0.1); }
+  .type-pill.selected-Memory { border-color: var(--memory); color: var(--memory); background: rgba(122,138,158,0.1); }
+  .type-pill.selected-Gratitude { border-color: var(--gratitude); color: var(--gratitude); background: rgba(158,138,107,0.1); }
+  .type-pill.selected-Thought { border-color: var(--thought); color: var(--thought); background: rgba(138,122,158,0.1); }
+
+  /* ── IMAGE UPLOAD ── */
+  .image-upload-area {
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .image-upload-area:active { border-color: var(--accent); }
+  .image-upload-area input[type=file] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .upload-icon { font-size: 28px; margin-bottom: 8px; }
+  .upload-text { font-size: 13px; color: var(--text-muted); }
+
+  .preview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .preview-item {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+    background: var(--surface2);
+  }
+  .preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .preview-remove {
+    position: absolute;
+    top: 4px; right: 4px;
+    width: 22px; height: 22px;
+    border-radius: 11px;
+    background: rgba(0,0,0,0.7);
+    border: none;
+    color: white;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* ── DAY LINK ── */
+  .day-link-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 160px;
+    overflow-y: auto;
+  }
+  .day-link-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface2);
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: border-color .15s;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    text-align: left;
+    width: 100%;
+  }
+  .day-link-item.selected { border-color: var(--accent); }
+  .day-link-check {
+    width: 20px; height: 20px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .day-link-item.selected .day-link-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0f0f0f;
+  }
+  .day-link-name { flex: 1; font-size: 14px; }
+  .day-link-date { font-size: 12px; color: var(--text-muted); }
+
+  /* ── SUBMIT BUTTON ── */
+  .btn-submit {
+    width: 100%;
+    padding: 15px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: #0f0f0f;
+    font-size: 15px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity .15s, transform .15s;
+    margin-top: 8px;
+  }
+  .btn-submit:active { opacity: 0.85; transform: scale(0.98); }
+  .btn-submit:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── LOADING ── */
+  .loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    gap: 12px;
+  }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: var(--text-muted); }
+
+  /* ── EMPTY ── */
+  .empty {
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-text { font-size: 15px; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 90px);
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    color: var(--text);
+    z-index: 500;
+    opacity: 0;
+    transition: all .3s ease;
+    white-space: nowrap;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.success { border-color: var(--win); color: var(--win); }
+  .toast.error { border-color: var(--loss); color: var(--loss); }
+
+  /* ── DETAIL VIEW ── */
+  .detail-images {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .detail-image {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    object-fit: cover;
+    width: 100%;
+    cursor: pointer;
+  }
+  .detail-section {
+    margin-bottom: 16px;
+  }
+  .detail-section-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .detail-moments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .detail-moment-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border-radius: 10px;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  /* ── NOTION OPEN BUTTON ── */
+  .btn-notion {
+    width: 100%;
+    padding: 15px;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 500;
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .15s;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+  .btn-notion:active { background: var(--surface2); transform: scale(0.98); }
+  .btn-notion-icon {
+    width: 22px;
+    height: 22px;
+    background: white;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .btn-notion-icon svg { display: block; }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .btn-row .btn-submit { margin-top: 0; flex: 1; }
+  .btn-row .btn-notion { flex: 1; margin-top: 0; }
+
+  /* ── API KEY SCREEN ── */
+  .api-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: 32px 24px;
+    text-align: center;
+  }
+  .api-icon { font-size: 48px; margin-bottom: 20px; }
+  .api-title {
+    font-family: 'Lora', serif;
+    font-size: 24px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .api-desc {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.6;
+    margin-bottom: 28px;
+    max-width: 300px;
+  }
+  .api-link {
+    color: var(--accent);
+    font-size: 13px;
+    margin-bottom: 20px;
+    display: block;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .card { animation: fadeUp .25s ease both; }
+  .card:nth-child(1) { animation-delay: .0s; }
+  .card:nth-child(2) { animation-delay: .04s; }
+  .card:nth-child(3) { animation-delay: .08s; }
+  .card:nth-child(4) { animation-delay: .12s; }
+  .card:nth-child(5) { animation-delay: .16s; }
+  .card:nth-child(n+6) { animation-delay: .20s; }
+
+  .section-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0 16px;
+  }
+  .section-divider span {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .divider-line {
+    height: 1px;
+    background: var(--border);
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+
+<div class="status-bar"></div>
+
+<!-- NAV -->
+<nav class="nav">
+  <button class="nav-tab active" onclick="switchTab('days')" id="tab-days">Tage</button>
+  <button class="nav-tab" onclick="switchTab('moments')" id="tab-moments">Momente</button>
+</nav>
+
+<!-- MAIN CONTENT -->
+<div class="content" id="content"></div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="openNewSheet()">+</button>
+
+<!-- SHEET OVERLAY -->
+<div class="sheet-overlay" id="sheetOverlay" onclick="closeSheet()"></div>
+
+<!-- BOTTOM SHEET -->
+<div class="sheet" id="sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <span class="sheet-title" id="sheetTitle">Neuer Eintrag</span>
+    <button class="sheet-close" onclick="closeSheet()">✕</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ──
+const NOTION_JOURNAL_DS = 'd0ea4d2c-8fb9-4131-8403-616aaf0f9cfd';
+const NOTION_MOMENTS_DS = 'f15e7c11-9f30-432e-8a6e-1be459cb95bf';
+const JOURNAL_DB_URL    = 'https://www.notion.so/828f6a1cad1d491481b26c572f84d110';
+const MOMENTS_DB_URL    = 'https://www.notion.so/25d8e249ec9446f591df7dc98c55e083';
+
+const TYPE_EMOJI = { Win:'🏆', Loss:'💔', Memory:'📸', Gratitude:'🙏', Thought:'💭' };
+const TYPE_LABEL = { Win:'Erfolg', Loss:'Misserfolg', Memory:'Erinnerung', Gratitude:'Dankbarkeit', Thought:'Gedanke' };
+
+let currentTab = 'days';
+let daysData = [];
+let momentsData = [];
+let newMomentImages = [];
+let newDayImages = [];
+let selectedDayId = null;
+
+// ── API ──
+async function callClaude(prompt) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      mcp_servers: [{ type: 'url', url: 'https://mcp.notion.com/mcp', name: 'notion' }],
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  const data = await res.json();
+  return data.content;
+}
+
+async function callClaudeForJSON(prompt) {
+  const blocks = await callClaude(prompt);
+  const text = blocks.filter(b => b.type === 'text').map(b => b.text).join('');
+  const match = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/(\[[\s\S]*\]|\{[\s\S]*\})/);
+  if (match) {
+    try { return JSON.parse(match[1] || match[0]); } catch {}
+  }
+  return null;
+}
+
+// ── LOAD DATA ──
+async function loadDays() {
+  showLoading();
+  try {
+    const data = await callClaudeForJSON(
+      `Query the Notion Journal database (data source: collection://${NOTION_JOURNAL_DS}) and return the most recent 30 days as JSON array.
+      Each item: { id: "page url", title: "Day name", date: "YYYY-MM-DD", highlight: true/false, momentCount: number }.
+      Sort by date descending. Return ONLY the JSON array, no other text.`
+    );
+    daysData = Array.isArray(data) ? data : [];
+    renderDays();
+  } catch(e) {
+    showError('Fehler beim Laden der Tage');
+  }
+}
+
+async function loadMoments() {
+  showLoading();
+  try {
+    const data = await callClaudeForJSON(
+      `Query the Notion Moments database (data source: collection://${NOTION_MOMENTS_DS}) and return the most recent 30 moments as JSON array.
+      Each item: { id: "page url", name: "moment name", type: "Win|Loss|Memory|Gratitude|Thought", date: "YYYY-MM-DD", dayId: "related day page url or null" }.
+      Sort by date descending. Return ONLY the JSON array, no other text.`
+    );
+    momentsData = Array.isArray(data) ? data : [];
+    renderMoments();
+  } catch(e) {
+    showError('Fehler beim Laden der Momente');
+  }
+}
+
+// ── RENDER ──
+function showLoading() {
+  document.getElementById('content').innerHTML = `
+    <div class="loading">
+      <div class="spinner"></div>
+      <div class="loading-text">Wird geladen…</div>
+    </div>`;
+}
+
+function showError(msg) {
+  document.getElementById('content').innerHTML = `
+    <div class="empty">
+      <div class="empty-icon">⚠️</div>
+      <div class="empty-text">${msg}</div>
+    </div>`;
+}
+
+function formatDate(d) {
+  if (!d) return '';
+  const date = new Date(d + 'T00:00:00');
+  return date.toLocaleDateString('de-DE', { weekday:'short', day:'numeric', month:'short' });
+}
+
+function renderDays() {
+  const el = document.getElementById('content');
+  if (!daysData.length) {
+    el.innerHTML = `<div class="page-header"><h1 class="page-title">Tage</h1></div>
+      <div class="empty"><div class="empty-icon">📅</div><div class="empty-text">Noch keine Tage erfasst</div></div>`;
+    return;
+  }
+  let html = `<div class="page-header"><h1 class="page-title">Tage</h1><p class="page-subtitle">${daysData.length} Einträge</p></div>`;
+  daysData.forEach(day => {
+    html += `<div class="card" onclick="openDayDetail('${escHtml(day.id)}')">
+      <div class="card-top">
+        <span class="card-title">${escHtml(day.title || 'Unbenannt')}</span>
+        ${day.highlight ? '<span class="highlight-dot"></span>' : ''}
+      </div>
+      <div class="card-meta">
+        <span>${formatDate(day.date)}</span>
+        ${day.momentCount ? `<span class="moments-count">${day.momentCount} Momente</span>` : ''}
+      </div>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+function renderMoments() {
+  const el = document.getElementById('content');
+  if (!momentsData.length) {
+    el.innerHTML = `<div class="page-header"><h1 class="page-title">Momente</h1></div>
+      <div class="empty"><div class="empty-icon">✨</div><div class="empty-text">Noch keine Momente erfasst</div></div>`;
+    return;
+  }
+  // Group by type
+  const byType = {};
+  momentsData.forEach(m => {
+    if (!byType[m.type]) byType[m.type] = [];
+    byType[m.type].push(m);
+  });
+  let html = `<div class="page-header"><h1 class="page-title">Momente</h1><p class="page-subtitle">${momentsData.length} Einträge</p></div>`;
+  // Render all flat sorted by date
+  momentsData.forEach(m => {
+    html += `<div class="card" onclick="openMomentDetail('${escHtml(m.id)}')">
+      <div class="card-top">
+        <span class="card-title">${escHtml(m.name || 'Unbenannt')}</span>
+        ${m.type ? `<span class="type-badge badge-${m.type}">${TYPE_EMOJI[m.type] || ''} ${TYPE_LABEL[m.type] || m.type}</span>` : ''}
+      </div>
+      <div class="card-meta">
+        <span>${formatDate(m.date)}</span>
+      </div>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+// ── SWITCH TAB ──
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-days').classList.toggle('active', tab === 'days');
+  document.getElementById('tab-moments').classList.toggle('active', tab === 'moments');
+  if (tab === 'days') loadDays();
+  else loadMoments();
+}
+
+// ── SHEET ──
+function openSheet(title, bodyHTML) {
+  document.getElementById('sheetTitle').textContent = title;
+  document.getElementById('sheetBody').innerHTML = bodyHTML;
+  document.getElementById('sheetOverlay').classList.add('active');
+  document.getElementById('sheet').classList.add('active');
+}
+
+function closeSheet() {
+  document.getElementById('sheetOverlay').classList.remove('active');
+  document.getElementById('sheet').classList.remove('active');
+  newMomentImages = [];
+  newDayImages = [];
+  selectedDayId = null;
+}
+
+// ── NEW ENTRY SHEET ──
+function openNewSheet() {
+  if (currentTab === 'moments') openNewMomentSheet();
+  else openNewDaySheet();
+}
+
+function openNewDaySheet() {
+  const today = new Date().toISOString().split('T')[0];
+  openSheet('Neuer Tag', `
+    <div class="form-group">
+      <label class="form-label">Name des Tages</label>
+      <input class="form-input" id="newDayTitle" type="text" placeholder="z.B. Montag 20. März" value="">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Datum</label>
+      <input class="form-input" id="newDayDate" type="date" value="${today}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Als Highlight markieren</label>
+      <div style="display:flex;gap:10px">
+        <button class="type-pill" id="hlYes" onclick="toggleHL(true)">⭐ Ja</button>
+        <button class="type-pill" id="hlNo" onclick="toggleHL(false)">Nein</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Fotos</label>
+      <div class="image-upload-area" onclick="document.getElementById('dayImgInput').click()">
+        <input type="file" id="dayImgInput" accept="image/*" multiple onchange="handleDayImages(this)">
+        <div class="upload-icon">🖼️</div>
+        <div class="upload-text">Fotos hinzufügen</div>
+      </div>
+      <div class="preview-grid" id="dayPreviewGrid"></div>
+    </div>
+    <button class="btn-submit" id="submitDay" onclick="submitNewDay()">Tag speichern</button>
+  `);
+}
+
+let hlSelected = false;
+function toggleHL(val) {
+  hlSelected = val;
+  document.getElementById('hlYes').className = 'type-pill' + (val ? ' selected-Win' : '');
+  document.getElementById('hlNo').className = 'type-pill' + (!val ? ' selected-Loss' : '');
+}
+
+function handleDayImages(input) {
+  Array.from(input.files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      newDayImages.push({ name: file.name, data: e.target.result });
+      updateDayPreview();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateDayPreview() {
+  const grid = document.getElementById('dayPreviewGrid');
+  if (!grid) return;
+  grid.innerHTML = newDayImages.map((img, i) => `
+    <div class="preview-item">
+      <img src="${img.data}" alt="">
+      <button class="preview-remove" onclick="removeDayImage(${i})">✕</button>
+    </div>`).join('');
+}
+
+function removeDayImage(i) {
+  newDayImages.splice(i, 1);
+  updateDayPreview();
+}
+
+async function submitNewDay() {
+  const title = document.getElementById('newDayTitle').value.trim();
+  const date  = document.getElementById('newDayDate').value;
+  if (!title) { showToast('Bitte einen Namen eingeben', 'error'); return; }
+  const btn = document.getElementById('submitDay');
+  btn.disabled = true;
+  btn.textContent = 'Wird gespeichert…';
+  try {
+    const imgNote = newDayImages.length ? ` (${newDayImages.length} Bild(er) werden in Notion als Anhang-Hinweis notiert)` : '';
+    await callClaude(
+      `Create a new page in the Notion Journal database (data source: collection://${NOTION_JOURNAL_DS}) with:
+      - Day (title): "${title}"
+      - date:Date:start: "${date}"
+      - date:Date:is_datetime: 0
+      - Highlight: ${hlSelected ? '__YES__' : '__NO__'}
+      ${newDayImages.length ? `- Add a text note in the page content: "📎 ${newDayImages.length} Foto(s) hinzugefügt – bitte in Notion einfügen."` : ''}
+      Just create it and confirm briefly.`
+    );
+    showToast('Tag gespeichert! ✓', 'success');
+    closeSheet();
+    setTimeout(loadDays, 500);
+  } catch(e) {
+    showToast('Fehler beim Speichern', 'error');
+    btn.disabled = false;
+    btn.textContent = 'Tag speichern';
+  }
+}
+
+// ── NEW MOMENT SHEET ──
+let selectedType = null;
+let selectedDayForMoment = null;
+
+function openNewMomentSheet() {
+  selectedType = null;
+  selectedDayForMoment = null;
+  const today = new Date().toISOString().split('T')[0];
+  const types = ['Win','Loss','Memory','Gratitude','Thought'];
+  const typePills = types.map(t =>
+    `<button class="type-pill" id="pill-${t}" onclick="selectMomentType('${t}')">${TYPE_EMOJI[t]} ${TYPE_LABEL[t]}</button>`
+  ).join('');
+
+  const dayOptions = daysData.slice(0, 20).map(d =>
+    `<button class="day-link-item" id="daylink-${encodeURIComponent(d.id)}" onclick="selectLinkedDay('${escHtml(d.id)}', '${encodeURIComponent(d.id)}')">
+      <div class="day-link-check" id="daycheck-${encodeURIComponent(d.id)}"></div>
+      <span class="day-link-name">${escHtml(d.title)}</span>
+      <span class="day-link-date">${formatDate(d.date)}</span>
+    </button>`
+  ).join('');
+
+  openSheet('Neuer Moment', `
+    <div class="form-group">
+      <label class="form-label">Typ</label>
+      <div class="type-pills">${typePills}</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Beschreibung</label>
+      <input class="form-input" id="momentName" type="text" placeholder="Was ist passiert?">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Details (optional)</label>
+      <textarea class="form-input" id="momentDesc" placeholder="Mehr Details…"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Datum</label>
+      <input class="form-input" id="momentDate" type="date" value="${today}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Verknüpfter Tag</label>
+      ${daysData.length ? `<div class="day-link-list">${dayOptions}</div>` : '<p style="font-size:13px;color:var(--text-muted)">Zuerst einen Tag anlegen</p>'}
+    </div>
+    <div class="form-group">
+      <label class="form-label">Fotos</label>
+      <div class="image-upload-area" onclick="document.getElementById('momentImgInput').click()">
+        <input type="file" id="momentImgInput" accept="image/*" multiple onchange="handleMomentImages(this)">
+        <div class="upload-icon">🖼️</div>
+        <div class="upload-text">Fotos hinzufügen</div>
+      </div>
+      <div class="preview-grid" id="momentPreviewGrid"></div>
+    </div>
+    <button class="btn-submit" id="submitMoment" onclick="submitNewMoment()">Moment speichern</button>
+  `);
+}
+
+function selectMomentType(type) {
+  selectedType = type;
+  ['Win','Loss','Memory','Gratitude','Thought'].forEach(t => {
+    const el = document.getElementById('pill-' + t);
+    if (el) el.className = 'type-pill' + (t === type ? ' selected-' + t : '');
+  });
+}
+
+function selectLinkedDay(dayId, encoded) {
+  if (selectedDayForMoment === dayId) {
+    selectedDayForMoment = null;
+    const el = document.getElementById('daylink-' + encoded);
+    const chk = document.getElementById('daycheck-' + encoded);
+    if (el) el.classList.remove('selected');
+    if (chk) chk.textContent = '';
+  } else {
+    // Deselect previous
+    if (selectedDayForMoment) {
+      const prevEnc = encodeURIComponent(selectedDayForMoment);
+      const prev = document.getElementById('daylink-' + prevEnc);
+      const prevChk = document.getElementById('daycheck-' + prevEnc);
+      if (prev) prev.classList.remove('selected');
+      if (prevChk) prevChk.textContent = '';
+    }
+    selectedDayForMoment = dayId;
+    const el = document.getElementById('daylink-' + encoded);
+    const chk = document.getElementById('daycheck-' + encoded);
+    if (el) el.classList.add('selected');
+    if (chk) chk.textContent = '✓';
+  }
+}
+
+function handleMomentImages(input) {
+  Array.from(input.files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      newMomentImages.push({ name: file.name, data: e.target.result });
+      updateMomentPreview();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateMomentPreview() {
+  const grid = document.getElementById('momentPreviewGrid');
+  if (!grid) return;
+  grid.innerHTML = newMomentImages.map((img, i) => `
+    <div class="preview-item">
+      <img src="${img.data}" alt="">
+      <button class="preview-remove" onclick="removeMomentImage(${i})">✕</button>
+    </div>`).join('');
+}
+
+function removeMomentImage(i) {
+  newMomentImages.splice(i, 1);
+  updateMomentPreview();
+}
+
+async function submitNewMoment() {
+  const name = document.getElementById('momentName').value.trim();
+  const desc = document.getElementById('momentDesc').value.trim();
+  const date = document.getElementById('momentDate').value;
+  if (!name) { showToast('Bitte eine Beschreibung eingeben', 'error'); return; }
+  if (!selectedType) { showToast('Bitte einen Typ auswählen', 'error'); return; }
+
+  const btn = document.getElementById('submitMoment');
+  btn.disabled = true;
+  btn.textContent = 'Wird gespeichert…';
+
+  try {
+    const dayRelation = selectedDayForMoment
+      ? `- Day (relation to Journal): link to page "${selectedDayForMoment}"`
+      : '';
+    const imgNote = newMomentImages.length
+      ? `- Content note: "📎 ${newMomentImages.length} Foto(s) hinzugefügt – bitte in Notion hochladen."`
+      : '';
+    await callClaude(
+      `Create a new page in the Notion Moments database (data source: collection://${NOTION_MOMENTS_DS}) with:
+      - Name (title): "${name}"
+      - Type: "${selectedType}"
+      - date:Date:start: "${date}"
+      - date:Date:is_datetime: 0
+      ${dayRelation}
+      ${desc ? `- Content: "${desc}"` : ''}
+      ${imgNote}
+      Just create it and confirm briefly.`
+    );
+    showToast('Moment gespeichert! ✓', 'success');
+    closeSheet();
+    setTimeout(loadMoments, 500);
+  } catch(e) {
+    showToast('Fehler beim Speichern', 'error');
+    btn.disabled = false;
+    btn.textContent = 'Moment speichern';
+  }
+}
+
+// ── DETAIL VIEWS ──
+async function openDayDetail(id) {
+  openSheet('Tag', `<div class="loading"><div class="spinner"></div><div class="loading-text">Wird geladen…</div></div>`);
+  try {
+    const blocks = await callClaude(`Fetch Notion page with URL: "${id}". Return a brief JSON: { title, date, highlight, content, moments: [{name, type, url}] }. Return ONLY JSON.`);
+    const text = blocks.filter(b => b.type === 'text').map(b => b.text).join('');
+    const match = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/(\{[\s\S]*\})/);
+    let d = {};
+    try { d = JSON.parse(match ? (match[1] || match[0]) : '{}'); } catch {}
+
+    const momentsHTML = (d.moments || []).map(m =>
+      `<div class="detail-moment-item">
+        <span>${TYPE_EMOJI[m.type] || '•'}</span>
+        <span>${escHtml(m.name || '')}</span>
+        ${m.type ? `<span class="type-badge badge-${m.type}">${TYPE_LABEL[m.type] || m.type}</span>` : ''}
+      </div>`
+    ).join('');
+
+    document.getElementById('sheetTitle').textContent = d.title || 'Tag';
+    document.getElementById('sheetBody').innerHTML = `
+      <div class="detail-section">
+        <div class="detail-section-label">Datum</div>
+        <div style="font-size:15px">${formatDate(d.date)}</div>
+      </div>
+      ${d.highlight ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><span class="highlight-dot"></span><span style="font-size:13px;color:var(--accent)">Highlight</span></div>` : ''}
+      ${d.content ? `<div class="detail-section"><div class="detail-section-label">Notizen</div><div style="font-size:14px;color:var(--text-muted);line-height:1.6">${escHtml(d.content)}</div></div>` : ''}
+      ${(d.moments || []).length ? `<div class="detail-section"><div class="detail-section-label">Momente</div><div class="detail-moments-list">${momentsHTML}</div></div>` : ''}
+      ${notionBtnHTML(id)}
+    `;
+  } catch(e) {
+    document.getElementById('sheetBody').innerHTML = '<p style="color:var(--text-muted);padding:20px">Fehler beim Laden.</p>';
+  }
+}
+
+async function openMomentDetail(id) {
+  openSheet('Moment', `<div class="loading"><div class="spinner"></div><div class="loading-text">Wird geladen…</div></div>`);
+  try {
+    const blocks = await callClaude(`Fetch Notion page with URL: "${id}". Return a brief JSON: { name, type, date, content, dayTitle }. Return ONLY JSON.`);
+    const text = blocks.filter(b => b.type === 'text').map(b => b.text).join('');
+    const match = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/(\{[\s\S]*\})/);
+    let d = {};
+    try { d = JSON.parse(match ? (match[1] || match[0]) : '{}'); } catch {}
+
+    document.getElementById('sheetTitle').textContent = d.name || 'Moment';
+    document.getElementById('sheetBody').innerHTML = `
+      ${d.type ? `<div style="margin-bottom:16px"><span class="type-badge badge-${d.type}">${TYPE_EMOJI[d.type]} ${TYPE_LABEL[d.type] || d.type}</span></div>` : ''}
+      <div class="detail-section">
+        <div class="detail-section-label">Datum</div>
+        <div style="font-size:15px">${formatDate(d.date)}</div>
+      </div>
+      ${d.dayTitle ? `<div class="detail-section"><div class="detail-section-label">Tag</div><div style="font-size:15px">📅 ${escHtml(d.dayTitle)}</div></div>` : ''}
+      ${d.content ? `<div class="detail-section"><div class="detail-section-label">Details</div><div style="font-size:14px;color:var(--text-muted);line-height:1.6">${escHtml(d.content)}</div></div>` : ''}
+      ${notionBtnHTML(id)}
+    `;
+  } catch(e) {
+    document.getElementById('sheetBody').innerHTML = '<p style="color:var(--text-muted);padding:20px">Fehler beim Laden.</p>';
+  }
+}
+
+// ── NOTION DEEP LINK ──
+// ── PLATFORM DETECTION ──
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+const isMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0
+           || (/Macintosh/.test(navigator.userAgent) && !isIOS);
+const supportsDeepLink = isIOS || isMac; // notion:// works on iOS & macOS
+
+function notionPageId(url) {
+  if (!url) return null;
+  const clean = url.replace(/\?.*$/, '').replace(/#.*$/, '');
+  const match = clean.match(/([a-f0-9]{8}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{12})$/i)
+             || clean.match(/([a-f0-9]{32})$/i);
+  return match ? match[1].replace(/-/g, '') : null;
+}
+
+function notionWebUrl(pageUrl) {
+  const id = notionPageId(pageUrl);
+  return id ? `https://www.notion.so/${id}` : pageUrl;
+}
+
+function notionDeepLink(pageUrl) {
+  const id = notionPageId(pageUrl);
+  return id ? `notion://www.notion.so/${id}` : pageUrl;
+}
+
+function notionBtnHTML(pageUrl) {
+  const label = supportsDeepLink ? 'In Notion App öffnen' : 'In Notion öffnen';
+  const icon = '<span class="btn-notion-icon">'
+    + '<svg width="14" height="14" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
+    + '<rect width="100" height="100" rx="12" fill="black"/>'
+    + '<rect x="20" y="25" width="60" height="8" rx="2" fill="white"/>'
+    + '<rect x="20" y="46" width="60" height="8" rx="2" fill="white"/>'
+    + '<rect x="20" y="67" width="40" height="8" rx="2" fill="white"/>'
+    + '</svg></span>';
+  return '<a class="btn-notion" data-pageurl="' + pageUrl + '" onclick="openInNotion(this)">'
+    + icon + ' ' + label + '</a>';
+}
+
+function openInNotion(el) {
+  const pageUrl = el.getAttribute('data-pageurl');
+  if (supportsDeepLink) {
+    // iOS/macOS: try notion:// deep link, fall back to web after 1.5s
+    window.location.href = notionDeepLink(pageUrl);
+    setTimeout(() => {
+      if (!document.hidden) {
+        window.open(notionWebUrl(pageUrl), '_blank');
+      }
+    }, 1500);
+  } else {
+    // Windows/Android/other: open Notion web directly in new tab
+    window.open(notionWebUrl(pageUrl), '_blank');
+  }
+}
+
+// ── TOAST ──
+let toastTimer;
+function showToast(msg, type = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = 'toast', 3000);
+}
+
+// ── UTILS ──
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ── INIT ──
+loadDays();
+</script>
+</body>
+</html>
